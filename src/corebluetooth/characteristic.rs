@@ -273,10 +273,10 @@ impl CharacteristicImpl {
 
         let guard = defer(move || {
             self.inner.lock(|characteristic, _| {
-                if let Some(peripheral) = characteristic.service().and_then(|x| x.peripheral()) {
-                    if peripheral.state() == CBPeripheralState::Connected {
-                        peripheral.set_notify(characteristic, false);
-                    }
+                if let Some(peripheral) = characteristic.service().and_then(|x| x.peripheral())
+                    && peripheral.state() == CBPeripheralState::Connected
+                {
+                    peripheral.set_notify(characteristic, false);
                 }
             });
         });

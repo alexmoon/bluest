@@ -5,7 +5,7 @@ use corebluetooth::dispatch::DispatchQoS;
 use corebluetooth::{CBManagerAuthorization, CBManagerState, CentralManager};
 use dispatch_executor::Handle;
 use futures_core::Stream;
-use futures_lite::{stream, StreamExt};
+use futures_lite::{StreamExt, stream};
 use tracing::{debug, error, info, warn};
 
 use super::delegates::{self, CentralDelegate, CentralEvent, subscribe_central};
