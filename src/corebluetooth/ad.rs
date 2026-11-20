@@ -1,7 +1,7 @@
 use crate::{AdvertisementData, ManufacturerData};
 
-impl From<corebluetooth::advertisement_data::AdvertisementData> for AdvertisementData {
-    fn from(value: corebluetooth::advertisement_data::AdvertisementData) -> Self {
+impl AdvertisementData {
+    pub(crate) fn from_corebluetooth(value: corebluetooth::advertisement_data::AdvertisementData) -> Self {
         let services = value
             .service_uuids
             .into_iter()
@@ -13,7 +13,7 @@ impl From<corebluetooth::advertisement_data::AdvertisementData> for Advertisemen
 
         AdvertisementData {
             local_name: value.local_name,
-            manufacturer_data: value.manufacturer_data.map(Into::into),
+            manufacturer_data: value.manufacturer_data.map(ManufacturerData::from_corebluetooth),
             services,
             service_data,
             tx_power_level: value.tx_power_level,
@@ -22,8 +22,8 @@ impl From<corebluetooth::advertisement_data::AdvertisementData> for Advertisemen
     }
 }
 
-impl From<corebluetooth::advertisement_data::ManufacturerData> for ManufacturerData {
-    fn from(value: corebluetooth::advertisement_data::ManufacturerData) -> Self {
+impl ManufacturerData {
+    pub(crate) fn from_corebluetooth(value: corebluetooth::advertisement_data::ManufacturerData) -> Self {
         ManufacturerData {
             company_id: value.company_id,
             data: value.data,
