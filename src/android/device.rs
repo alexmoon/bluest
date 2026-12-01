@@ -4,8 +4,9 @@ use java_spaghetti::Global;
 use uuid::Uuid;
 
 use super::bindings::android::bluetooth::BluetoothDevice;
+use crate::error::SysResult as Result;
 use crate::pairing::PairingAgent;
-use crate::{DeviceId, Result, Service, ServicesChanged};
+use crate::{DeviceId, Service, ServicesChanged};
 
 #[derive(Clone)]
 pub struct DeviceImpl {
@@ -89,7 +90,7 @@ impl DeviceImpl {
 
     pub async fn service_changed_indications(
         &self,
-    ) -> Result<impl Stream<Item = Result<ServicesChanged>> + Send + Unpin + '_> {
+    ) -> Result<impl Stream<Item = crate::Result<ServicesChanged>> + Send + Unpin + '_> {
         Ok(stream::empty()) // TODO
     }
 

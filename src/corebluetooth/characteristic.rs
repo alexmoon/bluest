@@ -8,9 +8,9 @@ use objc2_foundation::NSData;
 
 use super::delegates::{PeripheralDelegate, PeripheralEvent};
 use super::dispatch::Dispatched;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::util::defer;
-use crate::{BluetoothUuidExt, Characteristic, CharacteristicProperties, Descriptor, Error, Result, Uuid};
+use crate::{BluetoothUuidExt, Characteristic, CharacteristicProperties, Descriptor, Uuid};
 
 /// A Bluetooth GATT characteristic
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -112,13 +112,13 @@ impl CharacteristicImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::CharacteristicValueUpdate {
                     characteristic,
                     data,
                     error,
                 } if characteristic == self.inner => match error {
-                    Some(err) => return Err(Error::from_nserror(err)),
+                    Some(err) => return Err(err.into()),
                     None => return Ok(data),
                 },
                 PeripheralEvent::Disconnected { error } => {
@@ -165,10 +165,10 @@ impl CharacteristicImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::CharacteristicValueWrite { characteristic, error } if characteristic == self.inner => {
                     match error {
-                        Some(err) => return Err(Error::from_nserror(err)),
+                        Some(err) => return Err(err.into()),
                         None => return Ok(()),
                     }
                 }
@@ -259,7 +259,7 @@ impl CharacteristicImpl {
     /// Enables notification of value changes for this GATT characteristic.
     ///
     /// Returns a stream of values for the characteristic sent from the device.
-    pub async fn notify(&self) -> Result<impl Stream<Item = Result<Vec<u8>>> + Send + Unpin + '_> {
+    pub async fn notify(&self) -> Result<impl Stream<Item = crate::Result<Vec<u8>>> + Send + Unpin + '_> {
         let properties = self.properties().await?;
         if !(properties.notify || properties.indicate) {
             return Err(Error::new(
@@ -301,10 +301,10 @@ impl CharacteristicImpl {
         });
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::NotificationStateUpdate { characteristic, error } if characteristic == self.inner => {
                     match error {
-                        Some(err) => return Err(Error::from_nserror(err)),
+                        Some(err) => return Err(err.into()),
                         None => break,
                     }
                 }
@@ -329,11 +329,13 @@ impl CharacteristicImpl {
                         data,
                         error,
                     } if characteristic == self.inner => match error {
-                        Some(err) => Some(Err(Error::from_nserror(err))),
+                        Some(err) => Some(Err(Error::from(err).into_inner())),
                         None => Some(Ok(data)),
                     },
                     PeripheralEvent::Disconnected { error } => {
-                        Some(Err(Error::from_kind_and_nserror(ErrorKind::NotConnected, error)))
+                        Some(Err(
+                            Error::from_kind_and_nserror(ErrorKind::NotConnected, error).into_inner()
+                        ))
                     }
                     PeripheralEvent::ServicesChanged { invalidated_services }
                         if invalidated_services.contains(&service) =>
@@ -383,10 +385,10 @@ impl CharacteristicImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::DiscoveredDescriptors { characteristic, error } if characteristic == self.inner => {
                     match error {
-                        Some(err) => return Err(Error::from_nserror(err)),
+                        Some(err) => return Err(err.into()),
                         None => break,
                     }
                 }

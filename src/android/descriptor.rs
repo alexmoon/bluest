@@ -1,4 +1,5 @@
-use crate::{Result, Uuid};
+use crate::Uuid;
+use crate::error::SysResult as Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DescriptorImpl {}

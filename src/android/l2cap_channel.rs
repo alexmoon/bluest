@@ -11,13 +11,14 @@ use tracing::{debug, trace, warn};
 
 use super::OptionExt;
 use super::bindings::android::bluetooth::{BluetoothDevice, BluetoothSocket};
+use crate::error::SysResult as Result;
 use crate::l2cap_channel::{PIPE_CAPACITY, derive_async_read, derive_async_write};
 
 pub fn open_l2cap_channel(
     device: Global<BluetoothDevice>,
     psm: u16,
     secure: bool,
-) -> std::prelude::v1::Result<(L2capChannelReader, L2capChannelWriter), crate::Error> {
+) -> Result<(L2capChannelReader, L2capChannelWriter)> {
     device.vm().with_env(|env| {
         let device = device.as_local(env);
 

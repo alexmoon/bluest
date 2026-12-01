@@ -1,4 +1,4 @@
-use crate::{Characteristic, Result, Uuid, sys};
+use crate::{Characteristic, Error, Result, Uuid, sys};
 
 /// A Bluetooth GATT service
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -20,7 +20,7 @@ impl Service {
     /// The [`Uuid`] identifying the type of this GATT service
     #[inline]
     pub async fn uuid_async(&self) -> Result<Uuid> {
-        self.0.uuid_async().await
+        self.0.uuid_async().await.map_err(Error::from_sys)
     }
 
     /// Whether this is a primary service of the device.
@@ -30,19 +30,22 @@ impl Service {
     /// Returns [`NotSupported`][crate::error::ErrorKind::NotSupported] on Windows.
     #[inline]
     pub async fn is_primary(&self) -> Result<bool> {
-        self.0.is_primary().await
+        self.0.is_primary().await.map_err(Error::from_sys)
     }
 
     /// Discover all characteristics associated with this service.
     #[inline]
     pub async fn discover_characteristics(&self) -> Result<Vec<Characteristic>> {
-        self.0.discover_characteristics().await
+        self.0.discover_characteristics().await.map_err(Error::from_sys)
     }
 
     /// Discover the characteristic(s) with the given [`Uuid`].
     #[inline]
     pub async fn discover_characteristics_with_uuid(&self, uuid: Uuid) -> Result<Vec<Characteristic>> {
-        self.0.discover_characteristics_with_uuid(uuid).await
+        self.0
+            .discover_characteristics_with_uuid(uuid)
+            .await
+            .map_err(Error::from_sys)
     }
 
     /// Get previously discovered characteristics.
@@ -50,19 +53,22 @@ impl Service {
     /// If no characteristics have been discovered yet, this method will perform characteristic discovery.
     #[inline]
     pub async fn characteristics(&self) -> Result<Vec<Characteristic>> {
-        self.0.characteristics().await
+        self.0.characteristics().await.map_err(Error::from_sys)
     }
 
     /// Discover the included services of this service.
     #[inline]
     pub async fn discover_included_services(&self) -> Result<Vec<Service>> {
-        self.0.discover_included_services().await
+        self.0.discover_included_services().await.map_err(Error::from_sys)
     }
 
     /// Discover the included service(s) with the given [`Uuid`].
     #[inline]
     pub async fn discover_included_services_with_uuid(&self, uuid: Uuid) -> Result<Vec<Service>> {
-        self.0.discover_included_services_with_uuid(uuid).await
+        self.0
+            .discover_included_services_with_uuid(uuid)
+            .await
+            .map_err(Error::from_sys)
     }
 
     /// Get previously discovered included services.
@@ -70,6 +76,6 @@ impl Service {
     /// If no included services have been discovered yet, this method will perform included service discovery.
     #[inline]
     pub async fn included_services(&self) -> Result<Vec<Service>> {
-        self.0.included_services().await
+        self.0.included_services().await.map_err(Error::from_sys)
     }
 }

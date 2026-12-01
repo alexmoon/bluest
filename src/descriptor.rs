@@ -1,4 +1,4 @@
-use crate::{Result, Uuid, sys};
+use crate::{Error, Result, Uuid, sys};
 
 /// A Bluetooth GATT descriptor
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,7 +20,7 @@ impl Descriptor {
     /// The [`Uuid`] identifying the type of this GATT descriptor
     #[inline]
     pub async fn uuid_async(&self) -> Result<Uuid> {
-        self.0.uuid_async().await
+        self.0.uuid_async().await.map_err(Error::from_sys)
     }
 
     /// The cached value of this descriptor
@@ -28,18 +28,18 @@ impl Descriptor {
     /// If the value has not yet been read, this method may either return an error or perform a read of the value.
     #[inline]
     pub async fn value(&self) -> Result<Vec<u8>> {
-        self.0.value().await
+        self.0.value().await.map_err(Error::from_sys)
     }
 
     /// Read the value of this descriptor from the device
     #[inline]
     pub async fn read(&self) -> Result<Vec<u8>> {
-        self.0.read().await
+        self.0.read().await.map_err(Error::from_sys)
     }
 
     /// Write the value of this descriptor on the device to `value`
     #[inline]
     pub async fn write(&self, value: &[u8]) -> Result<()> {
-        self.0.write(value).await
+        self.0.write(value).await.map_err(Error::from_sys)
     }
 }

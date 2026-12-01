@@ -1,11 +1,18 @@
 # Change Log
 
-## 0.6.10 [in progress]
+## 0.7.0 [in progress]
 
-- (Windows) `pair()` and `pair_with_agent()` now result in a `no-op` if the device is already paired (same behavior as Linux)
-- (Linux) `open_l2cap_channel()` uses the remote device's address type (was always LE public; failed for random addresses)
+- `Adapter::default()` now returns a `Result<Adapter>` instead of `Option<Adapter>`
+- Add `Adapter::with_config()` and platform-specific `AdapterConfig` (replaces `Adapter::new()` on Android; defaults `show_power_alert` to `false` on MacOS/iOS)
+- Add `Adapter::is_available()` to check whether the adapter is available without waiting
+- Remove `From`/`TryFrom` implementations for foreign types on public types
+- (MacOS/iOS) Fix API misuse warnings when disabling notifications on a disconnected peripheral
+- (Windows) Fix `Device::is_paired()` returning stale pairing status
+- (Windows) `pair()` and `pair_with_agent()` now result in a no-op if the device is already paired (same behavior as Linux)
 - (Linux) Implement `Device::rssi()`
 - (Linux) `scan()` reports devices again when their advertisement data or RSSI change, and scans LE only
+- (unstable) Implement `futures_io::{AsyncRead, AsyncWrite}` for L2CAP channels, replacing custom `read`/`write`/`close` methods
+- (Linux, unstable) Add support for L2CAP connection-oriented channels
 
 ## 0.6.9
 

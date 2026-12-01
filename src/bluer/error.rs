@@ -1,8 +1,8 @@
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError};
 
-impl From<bluer::Error> for crate::Error {
+impl From<bluer::Error> for SysError {
     fn from(err: bluer::Error) -> Self {
-        crate::Error::new(kind_from_bluer(&err), Some(Box::new(err)), String::new())
+        Self::new(kind_from_bluer(&err), Some(Box::new(err)), String::new())
     }
 }
 
@@ -26,9 +26,9 @@ fn kind_from_bluer(err: &bluer::Error) -> ErrorKind {
 }
 
 #[cfg(feature = "l2cap")]
-impl From<std::io::Error> for crate::Error {
+impl From<std::io::Error> for SysError {
     fn from(err: std::io::Error) -> Self {
-        crate::Error::new(kind_from_io(&err.kind()), Some(Box::new(err)), String::new())
+        Self::new(kind_from_io(&err.kind()), Some(Box::new(err)), String::new())
     }
 }
 

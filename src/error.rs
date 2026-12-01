@@ -21,6 +21,11 @@ impl Error {
         }
     }
 
+    #[inline(always)]
+    pub(crate) fn from_sys(err: SysError) -> Self {
+        err.0
+    }
+
     /// Returns the corresponding [`ErrorKind`] for this error.
     pub fn kind(&self) -> ErrorKind {
         self.kind
@@ -114,6 +119,38 @@ impl From<ErrorKind> for Error {
             source: None,
             message: String::new(),
         }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct SysError(pub(crate) Error);
+
+pub(crate) type SysResult<T, E = SysError> = core::result::Result<T, E>;
+
+impl SysError {
+    pub(crate) fn new<S: ToString>(
+        kind: ErrorKind,
+        source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
+        message: S,
+    ) -> Self {
+        SysError(Error::new(kind, source, message))
+    }
+
+    #[inline(always)]
+    pub(crate) fn into_inner(self) -> Error {
+        self.0
+    }
+}
+
+impl From<Error> for SysError {
+    fn from(err: Error) -> Self {
+        SysError(err)
+    }
+}
+
+impl From<ErrorKind> for SysError {
+    fn from(kind: ErrorKind) -> Self {
+        SysError(kind.into())
     }
 }
 

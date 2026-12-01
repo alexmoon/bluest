@@ -2,7 +2,8 @@ use futures_core::Stream;
 use futures_lite::stream;
 use uuid::Uuid;
 
-use crate::{CharacteristicProperties, Descriptor, Result};
+use crate::error::SysResult as Result;
+use crate::{CharacteristicProperties, Descriptor};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CharacteristicImpl {}
@@ -44,7 +45,7 @@ impl CharacteristicImpl {
         todo!()
     }
 
-    pub async fn notify(&self) -> Result<impl Stream<Item = Result<Vec<u8>>> + Send + Unpin + '_> {
+    pub async fn notify(&self) -> Result<impl Stream<Item = crate::Result<Vec<u8>>> + Send + Unpin + '_> {
         Ok(stream::empty()) // TODO
     }
 

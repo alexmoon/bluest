@@ -3,8 +3,8 @@ use windows::Devices::Bluetooth::GenericAttributeProfile::GattDeviceService;
 use windows_core::GUID;
 
 use super::error::check_communication_status;
-use crate::error::ErrorKind;
-use crate::{Characteristic, Result, Service, Uuid};
+use crate::error::{ErrorKind, SysResult as Result};
+use crate::{Characteristic, Service, Uuid};
 
 /// A Bluetooth GATT service
 #[derive(Clone)]

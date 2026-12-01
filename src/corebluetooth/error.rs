@@ -2,24 +2,28 @@ use objc2::rc::Retained;
 use objc2_core_bluetooth::CBError;
 use objc2_foundation::NSError;
 
-use crate::error::{AttError, ErrorKind};
+use crate::error::{AttError, ErrorKind, SysError};
 
-impl crate::Error {
-    pub(super) fn from_recv_error(err: async_broadcast::RecvError) -> Self {
-        crate::Error::new(ErrorKind::Internal, Some(Box::new(err)), "receiving delegate event")
+impl From<async_broadcast::RecvError> for SysError {
+    fn from(err: async_broadcast::RecvError) -> Self {
+        Self::new(ErrorKind::Internal, Some(Box::new(err)), "receiving delegate event")
     }
+}
 
-    pub(super) fn from_nserror(err: Retained<NSError>) -> Self {
-        crate::Error::new(
+impl From<Retained<NSError>> for SysError {
+    fn from(err: Retained<NSError>) -> Self {
+        Self::new(
             kind_from_nserror(&err),
             Some(Box::new(NSErrorError(err))),
             String::new(),
         )
     }
+}
 
+impl SysError {
     pub(super) fn from_kind_and_nserror(kind: ErrorKind, err: Option<Retained<NSError>>) -> Self {
         match err {
-            Some(err) => crate::Error::new(kind, Some(Box::new(NSErrorError(err))), String::new()),
+            Some(err) => Self::new(kind, Some(Box::new(NSErrorError(err))), String::new()),
             None => kind.into(),
         }
     }

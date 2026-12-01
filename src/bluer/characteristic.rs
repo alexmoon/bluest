@@ -3,7 +3,8 @@ use bluer::gatt::remote::CharacteristicWriteRequest;
 use futures_core::Stream;
 use futures_lite::StreamExt;
 
-use crate::{Characteristic, CharacteristicProperties, Descriptor, Result, Uuid};
+use crate::error::SysResult as Result;
+use crate::{Characteristic, CharacteristicProperties, Descriptor, Uuid};
 
 /// A Bluetooth GATT characteristic
 #[derive(Debug, Clone)]
@@ -66,7 +67,11 @@ impl CharacteristicImpl {
     /// Characteristic properties indicate which operations (e.g. read, write, notify, etc) may be performed on this
     /// characteristic.
     pub async fn properties(&self) -> Result<CharacteristicProperties> {
-        self.inner.flags().await.map(Into::into).map_err(Into::into)
+        self.inner
+            .flags()
+            .await
+            .map(CharacteristicProperties::from_bluer)
+            .map_err(Into::into)
     }
 
     /// The cached value of this characteristic
@@ -123,7 +128,7 @@ impl CharacteristicImpl {
     /// Enables notification of value changes for this GATT characteristic.
     ///
     /// Returns a stream of values for the characteristic sent from the device.
-    pub async fn notify(&self) -> Result<impl Stream<Item = Result<Vec<u8>>> + Send + Unpin + '_> {
+    pub async fn notify(&self) -> Result<impl Stream<Item = crate::Result<Vec<u8>>> + Send + Unpin + '_> {
         Ok(Box::pin(self.inner.notify().await?.map(Ok)))
     }
 
@@ -149,8 +154,8 @@ impl CharacteristicImpl {
     }
 }
 
-impl From<bluer::gatt::CharacteristicFlags> for CharacteristicProperties {
-    fn from(flags: bluer::gatt::CharacteristicFlags) -> Self {
+impl CharacteristicProperties {
+    pub(crate) fn from_bluer(flags: bluer::gatt::CharacteristicFlags) -> Self {
         CharacteristicProperties {
             broadcast: flags.broadcast,
             read: flags.read,

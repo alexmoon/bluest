@@ -6,8 +6,8 @@ use objc2_foundation::{NSData, NSNumber, NSString, NSUInteger};
 
 use super::delegates::{PeripheralDelegate, PeripheralEvent};
 use super::dispatch::Dispatched;
-use crate::error::ErrorKind;
-use crate::{BluetoothUuidExt, Descriptor, Error, Result, Uuid};
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
+use crate::{BluetoothUuidExt, Descriptor, Uuid};
 
 /// A Bluetooth GATT descriptor
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,10 +94,10 @@ impl DescriptorImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::DescriptorValueUpdate { descriptor, error } if descriptor == self.inner => match error
                 {
-                    Some(err) => return Err(Error::from_nserror(err)),
+                    Some(err) => return Err(err.into()),
                     None => return self.value().await,
                 },
                 PeripheralEvent::Disconnected { error } => {
@@ -135,10 +135,10 @@ impl DescriptorImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::DescriptorValueWrite { descriptor, error } if descriptor == self.inner => {
                     match error {
-                        Some(err) => return Err(Error::from_nserror(err)),
+                        Some(err) => return Err(err.into()),
                         None => return Ok(()),
                     }
                 }

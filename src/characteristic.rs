@@ -1,6 +1,6 @@
 use futures_core::Stream;
 
-use crate::{CharacteristicProperties, Descriptor, Result, Uuid, sys};
+use crate::{CharacteristicProperties, Descriptor, Error, Result, Uuid, sys};
 
 /// A Bluetooth GATT characteristic
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -22,7 +22,7 @@ impl Characteristic {
     /// The [`Uuid`] identifying the type of this GATT characteristic
     #[inline]
     pub async fn uuid_async(&self) -> Result<Uuid> {
-        self.0.uuid_async().await
+        self.0.uuid_async().await.map_err(Error::from_sys)
     }
 
     /// The properties of this this GATT characteristic.
@@ -31,7 +31,7 @@ impl Characteristic {
     /// characteristic.
     #[inline]
     pub async fn properties(&self) -> Result<CharacteristicProperties> {
-        self.0.properties().await
+        self.0.properties().await.map_err(Error::from_sys)
     }
 
     /// The cached value of this characteristic
@@ -39,38 +39,38 @@ impl Characteristic {
     /// If the value has not yet been read, this method may either return an error or perform a read of the value.
     #[inline]
     pub async fn value(&self) -> Result<Vec<u8>> {
-        self.0.value().await
+        self.0.value().await.map_err(Error::from_sys)
     }
 
     /// Read the value of this characteristic from the device
     #[inline]
     pub async fn read(&self) -> Result<Vec<u8>> {
-        self.0.read().await
+        self.0.read().await.map_err(Error::from_sys)
     }
 
     /// Write the value of this descriptor on the device to `value` and request the device return a response indicating
     /// a successful write.
     #[inline]
     pub async fn write(&self, value: &[u8]) -> Result<()> {
-        self.0.write(value).await
+        self.0.write(value).await.map_err(Error::from_sys)
     }
 
     /// Write the value of this descriptor on the device to `value` without requesting a response.
     #[inline]
     pub async fn write_without_response(&self, value: &[u8]) -> Result<()> {
-        self.0.write_without_response(value).await
+        self.0.write_without_response(value).await.map_err(Error::from_sys)
     }
 
     /// Get the maximum amount of data that can be written in a single packet for this characteristic.
     #[inline]
     pub fn max_write_len(&self) -> Result<usize> {
-        self.0.max_write_len()
+        self.0.max_write_len().map_err(Error::from_sys)
     }
 
     /// Get the maximum amount of data that can be written in a single packet for this characteristic.
     #[inline]
     pub async fn max_write_len_async(&self) -> Result<usize> {
-        self.0.max_write_len_async().await
+        self.0.max_write_len_async().await.map_err(Error::from_sys)
     }
 
     /// Enables notification of value changes for this GATT characteristic.
@@ -78,19 +78,19 @@ impl Characteristic {
     /// Returns a stream of values for the characteristic sent from the device.
     #[inline]
     pub async fn notify(&self) -> Result<impl Stream<Item = Result<Vec<u8>>> + Send + Unpin + '_> {
-        self.0.notify().await
+        self.0.notify().await.map_err(Error::from_sys)
     }
 
     /// Is the device currently sending notifications for this characteristic?
     #[inline]
     pub async fn is_notifying(&self) -> Result<bool> {
-        self.0.is_notifying().await
+        self.0.is_notifying().await.map_err(Error::from_sys)
     }
 
     /// Discover the descriptors associated with this characteristic.
     #[inline]
     pub async fn discover_descriptors(&self) -> Result<Vec<Descriptor>> {
-        self.0.discover_descriptors().await
+        self.0.discover_descriptors().await.map_err(Error::from_sys)
     }
 
     /// Get previously discovered descriptors.
@@ -98,6 +98,6 @@ impl Characteristic {
     /// If no descriptors have been discovered yet, this method will perform descriptor discovery.
     #[inline]
     pub async fn descriptors(&self) -> Result<Vec<Descriptor>> {
-        self.0.descriptors().await
+        self.0.descriptors().await.map_err(Error::from_sys)
     }
 }

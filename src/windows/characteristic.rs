@@ -14,9 +14,9 @@ use windows_core::Ref;
 use windows_future::AsyncOperationCompletedHandler;
 
 use super::error::check_communication_status;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::util::defer;
-use crate::{Characteristic, CharacteristicProperties, Descriptor, Error, Result, Uuid};
+use crate::{Characteristic, CharacteristicProperties, Descriptor, Uuid};
 
 /// A Bluetooth GATT characteristic
 #[derive(Clone)]
@@ -152,7 +152,7 @@ impl CharacteristicImpl {
     /// Enables notification of value changes for this GATT characteristic.
     ///
     /// Returns a stream of values for the characteristic sent from the device.
-    pub async fn notify(&self) -> Result<impl Stream<Item = Result<Vec<u8>>> + Send + Unpin + '_> {
+    pub async fn notify(&self) -> Result<impl Stream<Item = crate::Result<Vec<u8>>> + Send + Unpin + '_> {
         let props = self.properties().await?;
         let value = if props.notify {
             GattClientCharacteristicConfigurationDescriptorValue::Notify
@@ -183,7 +183,11 @@ impl CharacteristicImpl {
                     Ok(data)
                 }
 
-                if let Err(err) = sender.lock().unwrap().try_send(get_value(event_args)) {
+                if let Err(err) = sender
+                    .lock()
+                    .unwrap()
+                    .try_send(get_value(event_args).map_err(Error::into_inner))
+                {
                     error!("Error sending characteristic value changed notification: {:?}", err);
                 }
 

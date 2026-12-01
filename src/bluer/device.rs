@@ -5,9 +5,9 @@ use futures_lite::StreamExt;
 
 use super::DeviceId;
 use crate::device::ServicesChanged;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::pairing::PairingAgent;
-use crate::{AdvertisementData, Device, Error, ManufacturerData, Result, Service, Uuid, btuuid};
+use crate::{AdvertisementData, Device, ManufacturerData, Service, Uuid, btuuid};
 
 /// A Bluetooth LE device
 #[derive(Debug, Clone)]
@@ -220,7 +220,7 @@ impl DeviceImpl {
     /// Monitors the device for services changed events.
     pub async fn service_changed_indications(
         &self,
-    ) -> Result<impl Stream<Item = Result<ServicesChanged>> + Send + Unpin + '_> {
+    ) -> Result<impl Stream<Item = crate::Result<ServicesChanged>> + Send + Unpin + '_> {
         let mut characteristic = Err(Error::from(ErrorKind::NotFound));
         {
             let services = self.inner.services().await?;
@@ -293,11 +293,7 @@ impl DeviceImpl {
     }
 
     #[cfg(feature = "l2cap")]
-    pub async fn open_l2cap_channel(
-        &self,
-        psm: u16,
-        _secure: bool,
-    ) -> Result<super::l2cap_channel::L2capChannel, crate::Error> {
+    pub async fn open_l2cap_channel(&self, psm: u16, _secure: bool) -> Result<super::l2cap_channel::L2capChannel> {
         use async_compat::Compat;
         use bluer::l2cap::{SocketAddr, Stream as L2CapStream};
 

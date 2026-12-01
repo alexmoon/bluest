@@ -18,11 +18,9 @@ use tracing::{debug, error, info, warn};
 
 use super::delegates::{self, CentralDelegate};
 use super::dispatch::{self, Dispatched};
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::util::defer;
-use crate::{
-    AdapterEvent, AdvertisingDevice, BluetoothUuidExt, ConnectionEvent, Device, DeviceId, Error, Result, Uuid,
-};
+use crate::{AdapterEvent, AdvertisingDevice, BluetoothUuidExt, ConnectionEvent, Device, DeviceId, Uuid};
 
 #[derive(Default)]
 pub struct AdapterConfig {
@@ -103,7 +101,7 @@ impl AdapterImpl {
     }
 
     /// A stream of [`AdapterEvent`] which allows the application to identify when the adapter is enabled or disabled.
-    pub async fn events(&self) -> Result<impl Stream<Item = Result<AdapterEvent>> + Send + Unpin + '_> {
+    pub async fn events(&self) -> Result<impl Stream<Item = crate::Result<AdapterEvent>> + Send + Unpin + '_> {
         let receiver = self.delegate.sender().new_receiver();
         Ok(receiver.filter_map(|x| {
             match x {
@@ -260,14 +258,14 @@ impl AdapterImpl {
     pub async fn discover_devices<'a>(
         &'a self,
         services: &'a [Uuid],
-    ) -> Result<impl Stream<Item = Result<Device>> + Send + Unpin + 'a> {
+    ) -> Result<impl Stream<Item = crate::Result<Device>> + Send + Unpin + 'a> {
         let connected = stream::iter(self.connected_devices_with_services(services).await?).map(Ok);
 
         // try_unfold is used to ensure we do not start scanning until the connected devices have been consumed
         let advertising = Box::pin(stream::try_unfold(None, |state| async {
             let mut stream = match state {
                 Some(stream) => stream,
-                None => self.scan(services).await?,
+                None => self.scan(services).await.map_err(Error::into_inner)?,
             };
             Ok(stream.next().await.map(|x| (x.device, Some(stream))))
         }));
@@ -309,7 +307,7 @@ impl AdapterImpl {
                 }
                 delegates::CentralEvent::ConnectFailed { peripheral, error } if peripheral == device.0.peripheral => {
                     drop.defuse();
-                    return Err(error.map_or(ErrorKind::ConnectionFailed.into(), Error::from_nserror));
+                    return Err(error.map_or(ErrorKind::ConnectionFailed.into(), Error::from));
                 }
                 _ => (),
             }
@@ -344,7 +342,7 @@ impl AdapterImpl {
                 delegates::CentralEvent::Disconnect {
                     peripheral,
                     error: Some(err),
-                } if peripheral == device.0.peripheral => return Err(Error::from_nserror(err)),
+                } if peripheral == device.0.peripheral => return Err(err.into()),
                 _ => (),
             }
         }

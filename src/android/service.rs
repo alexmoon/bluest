@@ -1,4 +1,5 @@
-use crate::{Characteristic, Result, Service, Uuid};
+use crate::error::SysResult as Result;
+use crate::{Characteristic, Service, Uuid};
 
 #[derive(Debug, Clone)]
 pub struct ServiceImpl {}
