@@ -79,7 +79,7 @@ impl AsyncWrite for L2capChannel {
 }
 
 /// The reader side of an L2CAP channel.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct L2capChannelReader {
     channel: L2capChannel,
 }
@@ -93,7 +93,7 @@ impl Drop for L2capChannelReader {
 derive_async_read!(L2capChannelReader, channel);
 
 /// The writer side of an L2CAP channel.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct L2capChannelWriter {
     channel: L2capChannel,
 }

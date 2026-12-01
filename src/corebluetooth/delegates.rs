@@ -302,7 +302,7 @@ impl corebluetooth::PeripheralDelegate for PeripheralDelegate {
         characteristic: Ref<'_, corebluetooth::Characteristic>,
         result: corebluetooth::Result<()>,
     ) {
-        let result = result.map(|_| characteristic.value().unwrap());
+        let result = result.map(|_| characteristic.value().unwrap_or_default());
         let characteristic = characteristic.retain();
         let event = PeripheralEvent::CharacteristicValueUpdate { characteristic, result };
         debug!("PeripheralDelegate received CharacteristicValueUpdate");
