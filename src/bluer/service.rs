@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use crate::{Characteristic, Result, Service, Uuid};
+use crate::error::SysResult as Result;
+use crate::{Characteristic, Service, Uuid};
 
 /// A Bluetooth GATT service
 #[derive(Debug, Clone)]

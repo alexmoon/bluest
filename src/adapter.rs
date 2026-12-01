@@ -2,7 +2,7 @@
 
 use futures_core::Stream;
 
-use crate::{AdapterEvent, AdvertisingDevice, ConnectionEvent, Device, DeviceId, Result, Uuid, sys};
+use crate::{AdapterEvent, AdvertisingDevice, ConnectionEvent, Device, DeviceId, Error, Result, Uuid, sys};
 
 /// The system's Bluetooth adapter interface.
 ///
@@ -16,7 +16,10 @@ pub type AdapterConfig = sys::adapter::AdapterConfig;
 impl Adapter {
     /// Creates an interface to a Bluetooth adapter using the provided config.
     pub async fn with_config(config: AdapterConfig) -> Result<Self> {
-        sys::adapter::AdapterImpl::with_config(config).await.map(Adapter)
+        sys::adapter::AdapterImpl::with_config(config)
+            .await
+            .map(Adapter)
+            .map_err(Error::from_sys)
     }
 
     /// Creates an interface to a Bluetooth adapter using the default config.
@@ -26,36 +29,37 @@ impl Adapter {
         sys::adapter::AdapterImpl::with_config(AdapterConfig::default())
             .await
             .map(Adapter)
+            .map_err(Error::from_sys)
     }
 
     /// A stream of [`AdapterEvent`] which allows the application to identify when the adapter is enabled or disabled.
     #[inline]
     pub async fn events(&self) -> Result<impl Stream<Item = Result<AdapterEvent>> + Send + Unpin + '_> {
-        self.0.events().await
+        self.0.events().await.map_err(Error::from_sys)
     }
 
     /// Check if the adapter is available
     #[inline]
     pub async fn is_available(&self) -> Result<bool> {
-        self.0.is_available().await
+        self.0.is_available().await.map_err(Error::from_sys)
     }
 
     /// Asynchronously blocks until the adapter is available
     #[inline]
     pub async fn wait_available(&self) -> Result<()> {
-        self.0.wait_available().await
+        self.0.wait_available().await.map_err(Error::from_sys)
     }
 
     /// Attempts to create the device identified by `id`
     #[inline]
     pub async fn open_device(&self, id: &DeviceId) -> Result<Device> {
-        self.0.open_device(id).await
+        self.0.open_device(id).await.map_err(Error::from_sys)
     }
 
     /// Finds all connected Bluetooth LE devices
     #[inline]
     pub async fn connected_devices(&self) -> Result<Vec<Device>> {
-        self.0.connected_devices().await
+        self.0.connected_devices().await.map_err(Error::from_sys)
     }
 
     /// Finds all connected devices providing any service in `services`
@@ -65,7 +69,10 @@ impl Adapter {
     /// Panics if `services` is empty.
     #[inline]
     pub async fn connected_devices_with_services(&self, services: &[Uuid]) -> Result<Vec<Device>> {
-        self.0.connected_devices_with_services(services).await
+        self.0
+            .connected_devices_with_services(services)
+            .await
+            .map_err(Error::from_sys)
     }
 
     /// Starts scanning for Bluetooth advertising packets.
@@ -81,7 +88,7 @@ impl Adapter {
         &'a self,
         services: &'a [Uuid],
     ) -> Result<impl Stream<Item = AdvertisingDevice> + Send + Unpin + 'a> {
-        self.0.scan(services).await
+        self.0.scan(services).await.map_err(Error::from_sys)
     }
 
     /// Finds Bluetooth devices providing any service in `services`.
@@ -95,7 +102,7 @@ impl Adapter {
         &'a self,
         services: &'a [Uuid],
     ) -> Result<impl Stream<Item = Result<Device>> + Send + Unpin + 'a> {
-        self.0.discover_devices(services).await
+        self.0.discover_devices(services).await.map_err(Error::from_sys)
     }
 
     /// Connects to the [`Device`]
@@ -123,7 +130,7 @@ impl Adapter {
     /// device. This connection will be maintained until [`disconnect_device`][Self::disconnect_device] is called.
     #[inline]
     pub async fn connect_device(&self, device: &Device) -> Result<()> {
-        self.0.connect_device(device).await
+        self.0.connect_device(device).await.map_err(Error::from_sys)
     }
 
     /// Disconnects from the [`Device`]
@@ -146,7 +153,7 @@ impl Adapter {
     /// This method disconnects the device from the system, even if other applications are using the device.
     #[inline]
     pub async fn disconnect_device(&self, device: &Device) -> Result<()> {
-        self.0.disconnect_device(device).await
+        self.0.disconnect_device(device).await.map_err(Error::from_sys)
     }
 
     /// Monitors a device for connection/disconnection events.
@@ -164,6 +171,6 @@ impl Adapter {
         &'a self,
         device: &'a Device,
     ) -> Result<impl Stream<Item = ConnectionEvent> + Send + Unpin + 'a> {
-        self.0.device_connection_events(device).await
+        self.0.device_connection_events(device).await.map_err(Error::from_sys)
     }
 }

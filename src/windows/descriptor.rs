@@ -3,7 +3,8 @@ use windows::Devices::Bluetooth::GenericAttributeProfile::GattDescriptor;
 use windows::Storage::Streams::{DataReader, DataWriter};
 
 use super::error::check_communication_status;
-use crate::{Descriptor, Result, Uuid};
+use crate::error::SysResult as Result;
+use crate::{Descriptor, Uuid};
 
 /// A Bluetooth GATT descriptor
 #[derive(Clone, PartialEq, Eq)]

@@ -1,4 +1,5 @@
-use crate::{Descriptor, Result, Uuid};
+use crate::error::SysResult as Result;
+use crate::{Descriptor, Uuid};
 
 /// A Bluetooth GATT descriptor
 #[derive(Debug, Clone)]

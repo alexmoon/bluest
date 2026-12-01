@@ -1,7 +1,7 @@
 use java_spaghetti::{CastError, Local};
 
 use self::bindings::java::lang::Throwable;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError, SysResult};
 
 pub mod adapter;
 pub mod characteristic;
@@ -25,13 +25,13 @@ impl std::fmt::Display for DeviceId {
     }
 }
 
-impl From<Local<'_, Throwable>> for crate::Error {
+impl From<Local<'_, Throwable>> for SysError {
     fn from(e: Local<'_, Throwable>) -> Self {
         Self::new(ErrorKind::Internal, None, format!("{e:?}"))
     }
 }
 
-impl From<CastError> for crate::Error {
+impl From<CastError> for SysError {
     fn from(e: CastError) -> Self {
         Self::new(ErrorKind::Internal, None, format!("{e:?}"))
     }
@@ -54,12 +54,12 @@ impl<'env> Iterator for JavaIterator<'env> {
 }
 
 trait OptionExt<T> {
-    fn non_null(self) -> Result<T, crate::Error>;
+    fn non_null(self) -> SysResult<T>;
 }
 
 impl<T> OptionExt<T> for Option<T> {
     #[track_caller]
-    fn non_null(self) -> Result<T, crate::Error> {
-        self.ok_or_else(|| crate::Error::new(ErrorKind::Internal, None, "Java call unexpectedly returned null."))
+    fn non_null(self) -> SysResult<T> {
+        self.ok_or_else(|| SysError::new(ErrorKind::Internal, None, "Java call unexpectedly returned null."))
     }
 }

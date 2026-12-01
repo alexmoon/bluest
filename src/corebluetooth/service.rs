@@ -4,8 +4,8 @@ use objc2_foundation::{NSArray, NSData};
 
 use super::delegates::{PeripheralDelegate, PeripheralEvent};
 use super::dispatch::Dispatched;
-use crate::error::ErrorKind;
-use crate::{BluetoothUuidExt, Characteristic, Error, Result, Service, Uuid};
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
+use crate::{BluetoothUuidExt, Characteristic, Service, Uuid};
 
 /// A Bluetooth GATT service
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -73,9 +73,9 @@ impl ServiceImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::DiscoveredCharacteristics { service, error } if service == self.inner => match error {
-                    Some(err) => return Err(Error::from_nserror(err)),
+                    Some(err) => return Err(err.into()),
                     None => break,
                 },
                 PeripheralEvent::Disconnected { error } => {
@@ -148,10 +148,10 @@ impl ServiceImpl {
         })?;
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::DiscoveredIncludedServices { service, error } if service == self.inner => {
                     match error {
-                        Some(err) => return Err(Error::from_nserror(err)),
+                        Some(err) => return Err(err.into()),
                         None => break,
                     }
                 }

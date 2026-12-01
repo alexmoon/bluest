@@ -4,8 +4,8 @@ use bluer::AdapterProperty;
 use futures_core::Stream;
 use futures_lite::StreamExt;
 
-use crate::error::ErrorKind;
-use crate::{AdapterEvent, AdvertisingDevice, ConnectionEvent, Device, DeviceId, Error, Result, Uuid};
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
+use crate::{AdapterEvent, AdvertisingDevice, ConnectionEvent, Device, DeviceId, Uuid};
 
 #[derive(Default)]
 pub struct AdapterConfig {
@@ -50,7 +50,7 @@ impl AdapterImpl {
     }
 
     /// A stream of [`AdapterEvent`] which allows the application to identify when the adapter is enabled or disabled.
-    pub async fn events(&self) -> Result<impl Stream<Item = Result<AdapterEvent>> + Send + Unpin + '_> {
+    pub async fn events(&self) -> Result<impl Stream<Item = crate::Result<AdapterEvent>> + Send + Unpin + '_> {
         let stream = self.inner.events().await?;
         Ok(stream.filter_map(|event| match event {
             bluer::AdapterEvent::PropertyChanged(AdapterProperty::Powered(true)) => Some(Ok(AdapterEvent::Available)),
@@ -187,7 +187,7 @@ impl AdapterImpl {
     pub async fn discover_devices<'a>(
         &'a self,
         services: &'a [Uuid],
-    ) -> Result<impl Stream<Item = Result<Device>> + Send + Unpin + 'a> {
+    ) -> Result<impl Stream<Item = crate::Result<Device>> + Send + Unpin + 'a> {
         Ok(self
             .inner
             .discover_devices()
@@ -198,7 +198,7 @@ impl AdapterImpl {
                         bluer::AdapterEvent::DeviceAdded(addr) => {
                             let device = match Device::new(self.session.clone(), &self.inner, addr) {
                                 Ok(device) => device,
-                                Err(err) => return Some(Err(err)),
+                                Err(err) => return Some(Err(err.into_inner())),
                             };
 
                             if services.is_empty() {
@@ -213,7 +213,7 @@ impl AdapterImpl {
                                             None
                                         }
                                     }
-                                    Err(err) => Some(Err(err.into())),
+                                    Err(err) => Some(Err(Error::from(err).into_inner())),
                                 }
                             }
                         }

@@ -20,11 +20,11 @@ use windows_core::{HSTRING, Interface, Ref};
 
 use super::types::StringVec;
 use super::winver::windows_version_above;
-use crate::error::{Error, ErrorKind};
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::util::defer;
 use crate::{
     AdapterEvent, AdvertisementData, AdvertisingDevice, BluetoothUuidExt, ConnectionEvent, Device, DeviceId,
-    ManufacturerData, Result, Uuid,
+    ManufacturerData, Uuid,
 };
 
 #[derive(Default)]
@@ -74,7 +74,7 @@ impl AdapterImpl {
     }
 
     /// A stream of [`AdapterEvent`] which allows the application to identify when the adapter is enabled or disabled.
-    pub async fn events(&self) -> Result<impl Stream<Item = Result<AdapterEvent>> + Send + Unpin + '_> {
+    pub async fn events(&self) -> Result<impl Stream<Item = crate::Result<AdapterEvent>> + Send + Unpin + '_> {
         let (sender, receiver) = futures_channel::mpsc::channel(16);
         let sender = Mutex::new(sender);
         let radio = self.inner.GetRadioAsync()?.await?;
@@ -354,7 +354,7 @@ impl AdapterImpl {
                         .then(|| event_args.BluetoothAddressType().ok())
                         .flatten();
                     let rssi = event_args.RawSignalStrengthInDBm().ok();
-                    let adv_data = AdvertisementData::from(event_args);
+                    let adv_data = AdvertisementData::from_windows(event_args);
 
                     match Device::from_addr(addr, kind).await {
                         Ok(device) => Some(AdvertisingDevice { device, rssi, adv_data }),
@@ -381,14 +381,14 @@ impl AdapterImpl {
     pub async fn discover_devices<'a>(
         &'a self,
         services: &'a [Uuid],
-    ) -> Result<impl Stream<Item = Result<Device>> + Send + Unpin + 'a> {
+    ) -> Result<impl Stream<Item = crate::Result<Device>> + Send + Unpin + 'a> {
         let connected = stream::iter(self.connected_devices_with_services(services).await?).map(Ok);
 
         // try_unfold is used to ensure we do not start scanning until the connected devices have been consumed
         let advertising = Box::pin(stream::try_unfold(None, |state| async {
             let mut stream = match state {
                 Some(stream) => stream,
-                None => self.scan(services).await?,
+                None => self.scan(services).await.map_err(Error::into_inner)?,
             };
             Ok(stream.next().await.map(|x| (x.device, Some(stream))))
         }));
@@ -444,13 +444,13 @@ impl AdapterImpl {
 
         Ok(receiver.map(move |x| {
             let _guard = &guard;
-            ConnectionEvent::from(x)
+            ConnectionEvent::from_windows(x)
         }))
     }
 }
 
-impl From<BluetoothConnectionStatus> for ConnectionEvent {
-    fn from(value: BluetoothConnectionStatus) -> Self {
+impl ConnectionEvent {
+    pub(crate) fn from_windows(value: BluetoothConnectionStatus) -> Self {
         match value {
             BluetoothConnectionStatus::Disconnected => ConnectionEvent::Disconnected,
             _ => ConnectionEvent::Connected,
@@ -458,10 +458,8 @@ impl From<BluetoothConnectionStatus> for ConnectionEvent {
     }
 }
 
-impl TryFrom<BluetoothLEManufacturerData> for ManufacturerData {
-    type Error = windows_core::Error;
-
-    fn try_from(val: BluetoothLEManufacturerData) -> Result<Self, Self::Error> {
+impl ManufacturerData {
+    pub(crate) fn try_from_windows(val: BluetoothLEManufacturerData) -> windows_core::Result<Self> {
         let company_id = val.CompanyId()?;
         let buf = val.Data()?;
         let mut data = vec![0; buf.Length()? as usize];
@@ -471,8 +469,8 @@ impl TryFrom<BluetoothLEManufacturerData> for ManufacturerData {
     }
 }
 
-impl From<BluetoothLEAdvertisementReceivedEventArgs> for AdvertisementData {
-    fn from(event_args: BluetoothLEAdvertisementReceivedEventArgs) -> Self {
+impl AdvertisementData {
+    pub(crate) fn from_windows(event_args: BluetoothLEAdvertisementReceivedEventArgs) -> Self {
         let is_connectable = event_args.IsConnectable().unwrap_or(false);
         let tx_power_level = event_args.TransmitPowerLevelInDBm().ok().and_then(|x| x.Value().ok());
         let (local_name, manufacturer_data, services, service_data) = if let Ok(adv) = event_args.Advertisement() {
@@ -483,7 +481,7 @@ impl From<BluetoothLEAdvertisementReceivedEventArgs> for AdvertisementData {
             let manufacturer_data = adv
                 .ManufacturerData()
                 .and_then(|x| x.GetAt(0))
-                .and_then(|x| x.try_into())
+                .and_then(ManufacturerData::try_from_windows)
                 .ok();
 
             let services = adv

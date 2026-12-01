@@ -37,7 +37,7 @@ impl Device {
     /// no current Tokio runtime and creating one fails.
     #[inline]
     pub fn name(&self) -> Result<String> {
-        self.0.name()
+        self.0.name().map_err(Error::from_sys)
     }
 
     /// The local name for this device, if available
@@ -45,7 +45,7 @@ impl Device {
     /// This can either be a name advertised or read from the device, or a name assigned to the device by the OS.
     #[inline]
     pub async fn name_async(&self) -> Result<String> {
-        self.0.name_async().await
+        self.0.name_async().await.map_err(Error::from_sys)
     }
 
     /// The connection status for this device
@@ -57,7 +57,7 @@ impl Device {
     /// The pairing status for this device
     #[inline]
     pub async fn is_paired(&self) -> Result<bool> {
-        self.0.is_paired().await
+        self.0.is_paired().await.map_err(Error::from_sys)
     }
 
     /// Attempt to pair this device using the system default pairing UI
@@ -74,7 +74,7 @@ impl Device {
     /// This will fail unless it is called from a UWP application.
     #[inline]
     pub async fn pair(&self) -> Result<()> {
-        self.0.pair().await
+        self.0.pair().await.map_err(Error::from_sys)
     }
 
     /// Attempt to pair this device using the system default pairing UI
@@ -85,7 +85,7 @@ impl Device {
     /// accessed. This method is a no-op.
     #[inline]
     pub async fn pair_with_agent<T: PairingAgent + 'static>(&self, agent: &T) -> Result<()> {
-        self.0.pair_with_agent(agent).await
+        self.0.pair_with_agent(agent).await.map_err(Error::from_sys)
     }
 
     /// Disconnect and unpair this device from the system
@@ -95,19 +95,19 @@ impl Device {
     /// Not supported on MacOS/iOS.
     #[inline]
     pub async fn unpair(&self) -> Result<()> {
-        self.0.unpair().await
+        self.0.unpair().await.map_err(Error::from_sys)
     }
 
     /// Discover the primary services of this device.
     #[inline]
     pub async fn discover_services(&self) -> Result<Vec<Service>> {
-        self.0.discover_services().await
+        self.0.discover_services().await.map_err(Error::from_sys)
     }
 
     /// Discover the primary service(s) of this device with the given [`Uuid`].
     #[inline]
     pub async fn discover_services_with_uuid(&self, uuid: Uuid) -> Result<Vec<Service>> {
-        self.0.discover_services_with_uuid(uuid).await
+        self.0.discover_services_with_uuid(uuid).await.map_err(Error::from_sys)
     }
 
     /// Get previously discovered services.
@@ -115,7 +115,7 @@ impl Device {
     /// If no services have been discovered yet, this method will perform service discovery.
     #[inline]
     pub async fn services(&self) -> Result<Vec<Service>> {
-        self.0.services().await
+        self.0.services().await.map_err(Error::from_sys)
     }
 
     /// Asynchronously blocks until a GATT services changed packet is received
@@ -142,7 +142,7 @@ impl Device {
     pub async fn service_changed_indications(
         &self,
     ) -> Result<impl Stream<Item = Result<ServicesChanged>> + Send + Unpin + '_> {
-        self.0.service_changed_indications().await
+        self.0.service_changed_indications().await.map_err(Error::from_sys)
     }
 
     /// Get the current signal strength from the device in dBm.
@@ -152,7 +152,7 @@ impl Device {
     /// Returns [`NotSupported`][crate::error::ErrorKind::NotSupported] on Windows.
     #[inline]
     pub async fn rssi(&self) -> Result<i16> {
-        self.0.rssi().await
+        self.0.rssi().await.map_err(Error::from_sys)
     }
 
     /// Open an L2CAP connection-oriented channel (CoC) to this device.
@@ -164,7 +164,7 @@ impl Device {
     #[inline]
     #[cfg(feature = "l2cap")]
     pub async fn open_l2cap_channel(&self, psm: u16, secure: bool) -> Result<L2capChannel> {
-        let channel = self.0.open_l2cap_channel(psm, secure).await?;
+        let channel = self.0.open_l2cap_channel(psm, secure).await.map_err(Error::from_sys)?;
         Ok(L2capChannel(channel))
     }
 }

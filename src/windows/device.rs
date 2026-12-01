@@ -14,10 +14,10 @@ use windows_core::{GUID, HSTRING, Ref};
 
 use super::error::{check_communication_status, check_pairing_status, check_unpairing_status};
 use crate::device::ServicesChanged;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::pairing::{IoCapability, PairingAgent, Passkey};
 use crate::util::defer;
-use crate::{Device, DeviceId, Error, Result, Service, Uuid};
+use crate::{Device, DeviceId, Service, Uuid};
 
 /// A Bluetooth LE device
 #[derive(Clone)]
@@ -259,7 +259,7 @@ impl DeviceImpl {
     /// Monitors the device for services changed events.
     pub async fn service_changed_indications(
         &self,
-    ) -> Result<impl Stream<Item = Result<ServicesChanged>> + Send + Unpin + '_> {
+    ) -> Result<impl Stream<Item = crate::Result<ServicesChanged>> + Send + Unpin + '_> {
         let (sender, receiver) = futures_channel::mpsc::channel(16);
         let sender = Mutex::new(sender);
         let token = self.inner.GattServicesChanged(&TypedEventHandler::new(move |_, _| {

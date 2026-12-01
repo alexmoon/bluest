@@ -2,12 +2,11 @@ use windows::Devices::Bluetooth::GenericAttributeProfile::GattCommunicationStatu
 use windows::Devices::Enumeration::{DevicePairingResultStatus, DeviceUnpairingResultStatus};
 use windows::Foundation::IReference;
 
-use crate::Result;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError, SysResult};
 
-impl From<windows_core::Error> for crate::Error {
+impl From<windows_core::Error> for SysError {
     fn from(err: windows_core::Error) -> Self {
-        crate::Error::new(ErrorKind::Other, Some(Box::new(err)), String::new())
+        Self::new(ErrorKind::Other, Some(Box::new(err)), String::new())
     }
 }
 
@@ -37,7 +36,7 @@ impl std::error::Error for CommunicationError {}
 fn kind_from_communication_status(
     status: GattCommunicationStatus,
     protocol_error: windows_core::Result<IReference<u8>>,
-) -> Result<ErrorKind> {
+) -> SysResult<ErrorKind> {
     match status {
         GattCommunicationStatus::Success => {
             unreachable!("kind_from_communication_status must not be called with GattCommunicationStatus::Success")
@@ -53,11 +52,10 @@ pub(super) fn check_communication_status(
     status: GattCommunicationStatus,
     protocol_error: windows_core::Result<IReference<u8>>,
     message: &str,
-) -> Result<()> {
-    use crate::Error;
+) -> SysResult<()> {
     match status {
         GattCommunicationStatus::Success => Ok(()),
-        _ => Err(Error::new(
+        _ => Err(SysError::new(
             kind_from_communication_status(status, protocol_error)?,
             Some(Box::new(CommunicationError(status))),
             message,
@@ -130,10 +128,10 @@ fn kind_from_pairing_status(status: DevicePairingResultStatus) -> ErrorKind {
 
 impl std::error::Error for PairingError {}
 
-pub(super) fn check_pairing_status(status: DevicePairingResultStatus) -> Result<()> {
+pub(super) fn check_pairing_status(status: DevicePairingResultStatus) -> SysResult<()> {
     match status {
         DevicePairingResultStatus::Paired | DevicePairingResultStatus::AlreadyPaired => Ok(()),
-        _ => Err(crate::Error::new(
+        _ => Err(SysError::new(
             kind_from_pairing_status(status),
             Some(Box::new(PairingError(status))),
             String::new(),
@@ -175,10 +173,10 @@ fn kind_from_unpairing_status(status: DeviceUnpairingResultStatus) -> ErrorKind 
 
 impl std::error::Error for UnpairingError {}
 
-pub(super) fn check_unpairing_status(status: DeviceUnpairingResultStatus) -> Result<()> {
+pub(super) fn check_unpairing_status(status: DeviceUnpairingResultStatus) -> SysResult<()> {
     match status {
         DeviceUnpairingResultStatus::Unpaired | DeviceUnpairingResultStatus::AlreadyUnpaired => Ok(()),
-        _ => Err(crate::Error::new(
+        _ => Err(SysError::new(
             kind_from_unpairing_status(status),
             Some(Box::new(UnpairingError(status))),
             String::new(),

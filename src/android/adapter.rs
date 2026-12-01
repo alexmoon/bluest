@@ -18,10 +18,9 @@ use super::bindings::com::github::alexmoon::bluest::android::BluestScanCallback;
 use super::device::DeviceImpl;
 use super::{JavaIterator, OptionExt};
 use crate::android::bindings::java::util::Map_Entry;
+use crate::error::{SysError as Error, SysResult as Result};
 use crate::util::defer;
-use crate::{
-    AdapterEvent, AdvertisementData, AdvertisingDevice, ConnectionEvent, Device, DeviceId, ManufacturerData, Result,
-};
+use crate::{AdapterEvent, AdvertisementData, AdvertisingDevice, ConnectionEvent, Device, DeviceId, ManufacturerData};
 
 struct AdapterInner {
     manager: Global<BluetoothManager>,
@@ -96,7 +95,7 @@ impl AdapterImpl {
         }
     }
 
-    pub(crate) async fn events(&self) -> Result<impl Stream<Item = Result<AdapterEvent>> + Send + Unpin + '_> {
+    pub(crate) async fn events(&self) -> Result<impl Stream<Item = crate::Result<AdapterEvent>> + Send + Unpin + '_> {
         Ok(stream::empty()) // TODO
     }
 
@@ -156,14 +155,14 @@ impl AdapterImpl {
     pub async fn discover_devices<'a>(
         &'a self,
         services: &'a [Uuid],
-    ) -> Result<impl Stream<Item = Result<Device>> + Send + Unpin + 'a> {
+    ) -> Result<impl Stream<Item = crate::Result<Device>> + Send + Unpin + 'a> {
         let connected = stream::iter(self.connected_devices_with_services(services).await?).map(Ok);
 
         // try_unfold is used to ensure we do not start scanning until the connected devices have been consumed
         let advertising = Box::pin(stream::try_unfold(None, |state| async {
             let mut stream = match state {
                 Some(stream) => stream,
-                None => self.scan(services).await?,
+                None => self.scan(services).await.map_err(Error::into_inner)?,
             };
             Ok(stream.next().await.map(|x| (x.device, Some(stream))))
         }));

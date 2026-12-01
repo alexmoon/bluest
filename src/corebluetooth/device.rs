@@ -12,9 +12,9 @@ use super::dispatch::Dispatched;
 #[cfg(feature = "l2cap")]
 use super::l2cap_channel::{L2capChannelReader, L2capChannelWriter};
 use crate::device::ServicesChanged;
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, SysError as Error, SysResult as Result};
 use crate::pairing::PairingAgent;
-use crate::{BluetoothUuidExt, Device, DeviceId, Error, Result, Service, Uuid};
+use crate::{BluetoothUuidExt, Device, DeviceId, Service, Uuid};
 
 /// A Bluetooth LE device
 #[derive(Clone)]
@@ -156,10 +156,10 @@ impl DeviceImpl {
         });
 
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::DiscoveredServices { error: None } => break,
                 PeripheralEvent::DiscoveredServices { error: Some(err) } => {
-                    return Err(Error::from_nserror(err));
+                    return Err(err.into());
                 }
                 PeripheralEvent::Disconnected { error } => {
                     return Err(Error::from_kind_and_nserror(ErrorKind::NotConnected, error));
@@ -192,7 +192,7 @@ impl DeviceImpl {
     /// Monitors the device for services changed events.
     pub async fn service_changed_indications(
         &self,
-    ) -> Result<impl Stream<Item = Result<ServicesChanged>> + Send + Unpin + '_> {
+    ) -> Result<impl Stream<Item = crate::Result<ServicesChanged>> + Send + Unpin + '_> {
         let receiver = self.delegate.sender().new_receiver();
 
         if !self.is_connected().await {
@@ -204,7 +204,9 @@ impl DeviceImpl {
                 Some(Ok(ServicesChanged(ServicesChangedImpl(invalidated_services))))
             }
             PeripheralEvent::Disconnected { error } => {
-                Some(Err(Error::from_kind_and_nserror(ErrorKind::NotConnected, error)))
+                Some(Err(
+                    Error::from_kind_and_nserror(ErrorKind::NotConnected, error).into_inner()
+                ))
             }
             _ => None,
         }))
@@ -216,10 +218,9 @@ impl DeviceImpl {
         self.peripheral.dispatch(|peripheral| unsafe { peripheral.readRSSI() });
 
         loop {
-            match receiver.recv().await {
-                Ok(PeripheralEvent::ReadRssi { rssi, error: None }) => return Ok(rssi),
-                Ok(PeripheralEvent::ReadRssi { error: Some(err), .. }) => return Err(Error::from_nserror(err)),
-                Err(err) => return Err(Error::from_recv_error(err)),
+            match receiver.recv().await? {
+                PeripheralEvent::ReadRssi { rssi, error: None } => return Ok(rssi),
+                PeripheralEvent::ReadRssi { error: Some(err), .. } => return Err(err.into()),
                 _ => (),
             }
         }
@@ -242,13 +243,13 @@ impl DeviceImpl {
 
         let l2capchannel;
         loop {
-            match receiver.recv().await.map_err(Error::from_recv_error)? {
+            match receiver.recv().await? {
                 PeripheralEvent::L2CAPChannelOpened { channel, error: None } => {
                     l2capchannel = channel;
                     break;
                 }
                 PeripheralEvent::L2CAPChannelOpened { channel: _, error } => {
-                    return Err(Error::from_nserror(error.unwrap()));
+                    return Err(error.unwrap().into());
                 }
                 PeripheralEvent::Disconnected { error } => {
                     return Err(Error::from_kind_and_nserror(ErrorKind::NotConnected, error));
