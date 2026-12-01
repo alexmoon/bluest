@@ -66,18 +66,33 @@ impl AdapterImpl {
     pub async fn with_config(config: AdapterConfig) -> Result<Self> {
         let adapter = if let Some(device_id) = config.device_id {
             let device_id = HSTRING::from(&device_id);
-            BluetoothAdapter::FromIdAsync(&device_id)?.await?
+            BluetoothAdapter::FromIdAsync(&device_id)?.await
         } else {
-            BluetoothAdapter::GetDefaultAsync()?.await?
+            BluetoothAdapter::GetDefaultAsync()?.await
+        };
+        let adapter = match adapter {
+            Ok(adapter) => adapter,
+            Err(err) if err.code().is_ok() => {
+                return Err(Error::new(ErrorKind::NotFound, None, "Bluetooth adapter not found"));
+            }
+            Err(err) => return Err(err.into()),
         };
         Ok(AdapterImpl { inner: adapter })
+    }
+
+    async fn radio(&self) -> Result<Radio> {
+        match self.inner.GetRadioAsync()?.await {
+            Ok(radio) => Ok(radio),
+            Err(err) if err.code().is_ok() => Err(ErrorKind::AdapterUnavailable.into()),
+            Err(err) => Err(err.into()),
+        }
     }
 
     /// A stream of [`AdapterEvent`] which allows the application to identify when the adapter is enabled or disabled.
     pub async fn events(&self) -> Result<impl Stream<Item = crate::Result<AdapterEvent>> + Send + Unpin + '_> {
         let (sender, receiver) = futures_channel::mpsc::channel(16);
         let sender = Mutex::new(sender);
-        let radio = self.inner.GetRadioAsync()?.await?;
+        let radio = self.radio().await?;
         let token = radio.StateChanged(&TypedEventHandler::new(move |radio: Ref<Radio>, _| {
             let radio = radio.as_ref().expect("radio is null in StateChanged event");
             let state = radio.State().expect("radio state getter failed in StateChanged event");
@@ -108,7 +123,7 @@ impl AdapterImpl {
 
     /// Asynchronously blocks until the adapter is available
     pub async fn wait_available(&self) -> Result<()> {
-        let radio = self.inner.GetRadioAsync()?.await?;
+        let radio = self.radio().await?;
         let events = self.events().await?;
         let state = radio.State()?;
         if state != RadioState::On {
@@ -123,14 +138,18 @@ impl AdapterImpl {
 
     /// Check if the adapter is available
     pub async fn is_available(&self) -> Result<bool> {
-        let radio = self.inner.GetRadioAsync()?.await?;
+        let radio = self.radio().await?;
         let state = radio.State()?;
         Ok(state == RadioState::On)
     }
 
     /// Attempts to create the device identified by `id`
     pub async fn open_device(&self, id: &DeviceId) -> Result<Device> {
-        Device::from_id(&id.0.as_os_str().into()).await.map_err(Into::into)
+        match Device::from_id(&id.0.as_os_str().into()).await {
+            Ok(device) => Ok(device),
+            Err(err) if err.code().is_ok() => Err(Error::new(ErrorKind::NotFound, None, "Bluetooth device not found")),
+            Err(err) => Err(err.into()),
+        }
     }
 
     /// Finds all connected Bluetooth LE devices
