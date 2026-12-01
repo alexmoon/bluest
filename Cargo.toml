@@ -1,6 +1,6 @@
 [package]
 name = "bluest"
-version = "0.6.10"
+version = "0.7.0"
 authors = ["Alex Moon"]
 edition = "2024"
 description = "A cross-platform Bluetooth Low Energy (BLE) library"
@@ -9,6 +9,7 @@ repository = "https://github.com/alexmoon/bluest/"
 license = "BSD-2-Clause OR Apache-2.0"
 keywords = ["bluetooth", "BLE", "gatt", "bluez", "corebluetooth"]
 categories = ["asynchronous", "hardware-support", "os"]
+rust-version = "1.88"
 
 [package.metadata.docs.rs]
 features = ["serde", "unstable", "l2cap"]
