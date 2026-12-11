@@ -1,5 +1,5 @@
 use windows::Devices::Bluetooth::BluetoothCacheMode;
-use windows::Devices::Bluetooth::GenericAttributeProfile::GattDeviceService;
+use windows::Devices::Bluetooth::GenericAttributeProfile::{GattDeviceService, GattOpenStatus, GattSharingMode};
 use windows_core::GUID;
 
 use super::error::check_communication_status;
@@ -89,6 +89,11 @@ impl ServiceImpl {
 
     /// Discover all characteristics associated with this service.
     pub async fn discover_characteristics(&self) -> Result<Vec<Characteristic>> {
+        // Allow other applications to use the same GATT service concurrently.
+        let opened = self.inner.OpenAsync(GattSharingMode::SharedReadAndWrite)?.await?;
+        if opened != GattOpenStatus::Success && opened != GattOpenStatus::AlreadyOpened {
+            return Err(ErrorKind::NotAuthorized.into());
+        }
         let res = self
             .inner
             .GetCharacteristicsWithCacheModeAsync(BluetoothCacheMode::Uncached)?
