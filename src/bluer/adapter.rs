@@ -114,11 +114,10 @@ impl AdapterImpl {
         let devices = self.connected_devices().await?;
         let mut res = Vec::new();
         for device in devices {
-            for service in device.0.inner.services().await? {
-                if services.contains(&service.uuid().await?) {
-                    res.push(device);
-                    break;
-                }
+            // Don't enumerate GATT services here: that blocks on devices that never resolve them.
+            let uuids = device.0.inner.uuids().await?.unwrap_or_default();
+            if services.iter().any(|service| uuids.contains(service)) {
+                res.push(device);
             }
         }
 
